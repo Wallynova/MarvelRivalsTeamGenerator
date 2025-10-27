@@ -1,196 +1,286 @@
-<script type="text/javascript">
-        var gk_isXlsx = false;
-        var gk_xlsxFileLookup = {};
-        var gk_fileData = {};
-        function filledCell(cell) {
-          return cell !== '' && cell != null;
-        }
-        function loadFileData(filename) {
-        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
-            try {
-                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
-                var firstSheetName = workbook.SheetNames[0];
-                var worksheet = workbook.Sheets[firstSheetName];
-
-                // Convert sheet to JSON to filter blank rows
-                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
-                // Filter out blank rows (rows where all cells are empty, null, or undefined)
-                var filteredData = jsonData.filter(row => row.some(filledCell));
-
-                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
-                var headerRowIndex = filteredData.findIndex((row, index) =>
-                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
-                );
-                // Fallback
-                if (headerRowIndex === -1 || headerRowIndex > 25) {
-                  headerRowIndex = 0;
-                }
-
-                // Convert filtered JSON back to CSV
-                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
-                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
-                return csv;
-            } catch (e) {
-                console.error(e);
-                return "";
-            }
-        }
-        return gk_fileData[filename] || "";
-        }
-        </script><!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Marvel Rivals Team Randomizer</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        body {
-            background-color: #1a202c;
-            color: #e2e8f0;
-            font-family: 'Arial', sans-serif;
-        }
-        .hero-card {
-            transition: transform 0.2s;
-        }
-        .hero-card:hover {
-            transform: scale(1.05);
-        }
-    </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Marvel Rivals Team Generator</title>
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    background: radial-gradient(circle at top, #0d1524 0%, #06080f 85%);
+    color: #e8ebf3;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+  }
+
+  h1 {
+    color: #2aa4ff;
+    text-shadow: 0 0 8px #2aa4ff55;
+    font-size: 2.4em;
+    margin-bottom: 20px;
+    letter-spacing: 1px;
+  }
+
+  .container {
+    background: linear-gradient(180deg, #101827 0%, #0b1120 100%);
+    border: 1px solid #1d2a40;
+    border-radius: 12px;
+    box-shadow: 0 0 15px rgba(0,0,0,0.4);
+    padding: 30px;
+    width: 100%;
+    max-width: 640px;
+  }
+
+  p {
+    color: #b8c4d9;
+    margin-bottom: 20px;
+    line-height: 1.5;
+    font-size: 0.98rem;
+  }
+
+  .input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-bottom: 25px;
+  }
+
+  .input-group label {
+    display: flex;
+    flex-direction: column;
+    color: #d8e3f3;
+    font-size: 0.9rem;
+    letter-spacing: 0.3px;
+  }
+
+  .input-group input {
+    margin-top: 6px;
+    padding: 10px 12px;
+    border: 1px solid #2b3a55;
+    border-radius: 6px;
+    background: #141c2c;
+    color: #fff;
+    font-size: 1em;
+    outline: none;
+    transition: border 0.2s, background 0.2s;
+  }
+
+  .input-group input:focus {
+    border-color: #2aa4ff;
+    background: #182540;
+  }
+
+  .buttons {
+    text-align: center;
+    margin-bottom: 25px;
+  }
+
+  button {
+    cursor: pointer;
+    padding: 12px 22px;
+    font-size: 0.95em;
+    border: none;
+    border-radius: 8px;
+    margin: 6px;
+    transition: all 0.25s ease;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  button.generate {
+    background: linear-gradient(90deg, #2aa4ff, #1b75d0);
+    color: #fff;
+  }
+  button.generate:hover {
+    background: linear-gradient(90deg, #3ab3ff, #2b85e0);
+  }
+
+  button.refresh {
+    background: linear-gradient(90deg, #ffce4a, #d8a415);
+    color: #111;
+  }
+  button.refresh:hover {
+    background: linear-gradient(90deg, #ffe067, #e8b828);
+  }
+
+  button.newplayers {
+    background: linear-gradient(90deg, #6a6dfd, #4a4df0);
+    color: #fff;
+  }
+  button.newplayers:hover {
+    background: linear-gradient(90deg, #7a7fff, #5a5ff5);
+  }
+
+  .results {
+    background: #121b2b;
+    border: 1px solid #1f2b40;
+    padding: 20px;
+    border-radius: 10px;
+  }
+
+  .results h2 {
+    color: #2aa4ff;
+    text-align: center;
+    margin-top: 0;
+    margin-bottom: 15px;
+  }
+
+  .player-line {
+    background: linear-gradient(90deg, #101725, #1a2135);
+    margin: 8px 0;
+    padding: 10px;
+    border-radius: 6px;
+    border-left: 4px solid #2aa4ff;
+  }
+
+  .player-line .name {
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .player-line .type {
+    color: #ffd24a;
+    font-weight: 600;
+  }
+
+  .player-line .character {
+    color: #66c8ff;
+    font-weight: 700;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .badge {
+    background: #182338;
+    border: 1px solid #2b3a55;
+    border-radius: 12px;
+    padding: 6px 10px;
+    font-size: 0.85rem;
+    color: #a8c8ff;
+  }
+</style>
 </head>
-<body class="min-h-screen flex items-center justify-center p-4">
-    <div class="max-w-4xl w-full bg-gray-800 rounded-lg shadow-xl p-6">
-        <h1 class="text-3xl font-bold text-center mb-6">Marvel Rivals Team Randomizer</h1>
-        
-        <!-- Input Form -->
-        <div id="input-section" class="mb-8">
-            <p class="text-center mb-4">Enter 6 player names below, then click "Randomize Team" to assign heroes (2 Vanguards, 2 Duelists, 2 Strategists).</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
-                <input type="text" id="player1" placeholder="Player 1 Name" class="p-2 rounded bg-gray-700 text-white border border-gray-600 focus:outline-none focus:border-blue-500">
-                <input type="text" id="player2" placeholder="Player 2 Name" class="p-2 rounded bg-gray-700 text-white border border-gray-600 focus:outline-none focus:border-blue-500">
-                <input type="text" id="player3" placeholder="Player 3 Name" class="p-2 rounded bg-gray-700 text-white border border-gray-600 focus:outline-none focus:border-blue-500">
-                <input type="text" id="player4" placeholder="Player 4 Name" class="p-2 rounded bg-gray-700 text-white border border-gray-600 focus:outline-none focus:border-blue-500">
-                <input type="text" id="player5" placeholder="Player 5 Name" class="p-2 rounded bg-gray-700 text-white border border-gray-600 focus:outline-none focus:border-blue-500">
-                <input type="text" id="player6" placeholder="Player 6 Name" class="p-2 rounded bg-gray-700 text-white border border-gray-600 focus:outline-none focus:border-blue-500">
-            </div>
-            <button onclick="randomizeTeam()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded transition duration-200">Randomize Team</button>
-        </div>
+<body>
 
-        <!-- Results Section -->
-        <div id="results" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+<h1>Marvel Rivals Team Generator</h1>
+
+<div class="container">
+  <p>Enter six player names below. Click <strong>Generate Team</strong> to form a balanced squad of 
+  <strong>2 Vanguards (Tank)</strong>, <strong>2 Duelists (Damage)</strong>, and 
+  <strong>2 Strategists (Support)</strong>.</p>
+
+  <div class="input-group" id="inputGroup">
+    <label>Player 1<input type="text" id="p1" placeholder="Enter name" /></label>
+    <label>Player 2<input type="text" id="p2" placeholder="Enter name" /></label>
+    <label>Player 3<input type="text" id="p3" placeholder="Enter name" /></label>
+    <label>Player 4<input type="text" id="p4" placeholder="Enter name" /></label>
+    <label>Player 5<input type="text" id="p5" placeholder="Enter name" /></label>
+    <label>Player 6<input type="text" id="p6" placeholder="Enter name" /></label>
+  </div>
+
+  <div class="buttons">
+    <button class="generate" id="generateBtn">Generate Team</button>
+    <button class="refresh" id="refreshBtn" style="display:none;">Refresh</button>
+    <button class="newplayers" id="newPlayersBtn" style="display:none;">New Players</button>
+  </div>
+
+  <div class="results" id="results" style="display:none;">
+    <h2>Team Assignment</h2>
+    <div class="legend">
+      <span class="badge">Vanguard (Tank)</span>
+      <span class="badge">Duelist (Damage)</span>
+      <span class="badge">Strategist (Support)</span>
     </div>
+    <div id="resultsList"></div>
+  </div>
+</div>
 
-    <script>
-        // Marvel Rivals Heroes Data (38 characters as of Season 2)
-        const heroes = [
-            { name: "Captain America", class: "Vanguard" },
-            { name: "Doctor Strange", class: "Vanguard" },
-            { name: "Emma Frost", class: "Vanguard" },
-            { name: "Groot", class: "Vanguard" },
-            { name: "Hulk", class: "Vanguard" },
-            { name: "Magneto", class: "Vanguard" },
-            { name: "The Thing", class: "Vanguard" },
-            { name: "Thor", class: "Vanguard" },
-            { name: "Venom", class: "Vanguard" },
-            { name: "Peni Parker", class: "Vanguard" },
-            { name: "Black Panther", class: "Duelist" },
-            { name: "Hawkeye", class: "Duelist" },
-            { name: "Hela", class: "Duelist" },
-            { name: "Human Torch", class: "Duelist" },
-            { name: "Iron Fist", class: "Duelist" },
-            { name: "Iron Man", class: "Duelist" },
-            { name: "Magik", class: "Duelist" },
-            { name: "Mister Fantastic", class: "Duelist" },
-            { name: "Namor", class: "Duelist" },
-            { name: "Psylocke", class: "Duelist" },
-            { name: "Punisher", class: "Duelist" },
-            { name: "Scarlet Witch", class: "Duelist" },
-            { name: "Spider-Man", class: "Duelist" },
-            { name: "Squirrel Girl", class: "Duelist" },
-            { name: "Star-Lord", class: "Duelist" },
-            { name: "Storm", class: "Duelist" },
-            { name: "The Winter Soldier", class: "Duelist" },
-            { name: "Wolverine", class: "Duelist" },
-            { name: "Black Widow", class: "Duelist" },
-            { name: "Adam Warlock", class: "Strategist" },
-            { name: "Cloak & Dagger", class: "Strategist" },
-            { name: "Invisible Woman", class: "Strategist" },
-            { name: "Jeff the Land Shark", class: "Strategist" },
-            { name: "Loki", class: "Strategist" },
-            { name: "Luna Snow", class: "Strategist" },
-            { name: "Mantis", class: "Strategist" },
-            { name: "Rocket Raccoon", class: "Strategist" }
-        ];
+<script>
+const VANGUARDS = ["Adam Warlock","Angela","Captain America","Doctor Strange","Emma Frost","Groot","Hulk","Magneto","Peni Parker","The Thing","Thor","Venom"];
+const DUELISTS = ["Black Panther","Black Widow","Blade","Daredevil","Hawkeye","Hela","Human Torch","Iron Fist","Iron Man","Jean Grey","Magik","Mister Fantastic","Moon Knight","Namor","Phoenix","Psylocke","The Punisher","Scarlet Witch","Spider-Man","Squirrel Girl","Star-Lord","Storm","Winter Soldier","Wolverine"];
+const STRATEGISTS = ["Cloak & Dagger","Invisible Woman","Jeff the Land Shark","Loki","Luna Snow","Mantis","Rocket Raccoon","Ultron"];
 
-        function randomizeTeam() {
-            // Get player names
-            const players = [
-                document.getElementById('player1').value.trim() || 'Player 1',
-                document.getElementById('player2').value.trim() || 'Player 2',
-                document.getElementById('player3').value.trim() || 'Player 3',
-                document.getElementById('player4').value.trim() || 'Player 4',
-                document.getElementById('player5').value.trim() || 'Player 5',
-                document.getElementById('player6').value.trim() || 'Player 6'
-            ];
+let playerNames = [];
 
-            // Validate: Ensure at least 6 unique players
-            const uniquePlayers = new Set(players);
-            if (uniquePlayers.size < 6) {
-                alert('Please enter 6 different player names (or leave blank for defaults).');
-                return;
-            }
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
 
-            // Separate heroes by class
-            const vanguards = heroes.filter(h => h.class === 'Vanguard');
-            const duelists = heroes.filter(h => h.class === 'Duelist');
-            const strategists = heroes.filter(h => h.class === 'Strategist');
+function sample(pool, count, used) {
+  const available = pool.filter(c => !used.has(c));
+  shuffle(available);
+  return available.slice(0, count);
+}
 
-            // Shuffle arrays to randomize
-            function shuffle(array) {
-                for (let i = array.length - 1; i > 0; i--) {
-                    const j = Math.floor(Math.random() * (i + 1));
-                    [array[i], array[j]] = [array[j], array[i]];
-                }
-                return array;
-            }
+function assignCharacters(names) {
+  const roles = [
+    { type: 'Vanguard (Tank)', pool: VANGUARDS, count: 2 },
+    { type: 'Duelist (Damage)', pool: DUELISTS, count: 2 },
+    { type: 'Strategist (Support)', pool: STRATEGISTS, count: 2 }
+  ];
+  const used = new Set();
+  let picks = [];
+  roles.forEach(r => {
+    const selected = sample(r.pool, r.count, used);
+    selected.forEach(c => { used.add(c); picks.push({ type: r.type, character: c }); });
+  });
+  shuffle(picks);
+  return names.map((n, i) => ({ name: n, ...picks[i] }));
+}
 
-            // Randomly select 2 heroes from each class
-            const selectedVanguards = shuffle([...vanguards]).slice(0, 2);
-            const selectedDuelists = shuffle([...duelists]).slice(0, 2);
-            const selectedStrategists = shuffle([...strategists]).slice(0, 2);
+const inputGroup = document.getElementById("inputGroup");
+const resultsDiv = document.getElementById("results");
+const resultsList = document.getElementById("resultsList");
+const generateBtn = document.getElementById("generateBtn");
+const refreshBtn = document.getElementById("refreshBtn");
+const newPlayersBtn = document.getElementById("newPlayersBtn");
 
-            // Combine selected heroes and shuffle for random assignment
-            const selectedHeroes = [...selectedVanguards, ...selectedDuelists, ...selectedStrategists];
-            shuffle(selectedHeroes);
+function showResults() {
+  const assignments = assignCharacters(playerNames);
+  resultsList.innerHTML = "";
+  assignments.forEach(a => {
+    const div = document.createElement("div");
+    div.className = "player-line";
+    div.innerHTML = `<span class="name">${a.name}</span> — <span class="type">${a.type}</span> → <span class="character">${a.character}</span>`;
+    resultsList.appendChild(div);
+  });
+  resultsDiv.style.display = "block";
+  inputGroup.style.display = "none";
+  refreshBtn.style.display = "inline-block";
+  newPlayersBtn.style.display = "inline-block";
+}
 
-            // Assign heroes to players
-            const assignments = players.map((player, index) => ({
-                player,
-                hero: selectedHeroes[index].name,
-                class: selectedHeroes[index].class
-            }));
-
-            // Display results
-            const resultsDiv = document.getElementById('results');
-            resultsDiv.innerHTML = '';
-            assignments.forEach(assignment => {
-                const card = document.createElement('div');
-                card.className = 'hero-card bg-gray-900 p-4 rounded-lg shadow-md';
-                card.innerHTML = `
-                    <h3 class="text-xl font-semibold text-blue-400">${assignment.player}</h3>
-                    <p class="text-lg">Hero: <span class="font-bold text-yellow-400">${assignment.hero}</span></p>
-                    <p class="text-lg">Class: <span class="font-bold ${
-                        assignment.class === 'Vanguard' ? 'text-green-400' :
-                        assignment.class === 'Duelist' ? 'text-red-400' : 'text-purple-400'
-                    }">${assignment.class}</span></p>
-                `;
-                resultsDiv.appendChild(card);
-            });
-
-            // Show results and hide input section
-            resultsDiv.classList.remove('hidden');
-            document.getElementById('input-section').classList.add('hidden');
-        }
-    </script>
+generateBtn.addEventListener("click", () => {
+  playerNames = [];
+  for (let i = 1; i <= 6; i++) {
+    const val = document.getElementById("p" + i).value.trim();
+    if (!val) { alert("Please enter all 6 player names."); return; }
+    playerNames.push(val);
+  }
+  showResults();
+});
+refreshBtn.addEventListener("click", showResults);
+newPlayersBtn.addEventListener("click", () => {
+  inputGroup.style.display = "flex";
+  resultsDiv.style.display = "none";
+  refreshBtn.style.display = "none";
+  newPlayersBtn.style.display = "none";
+  for (let i = 1; i <= 6; i++) document.getElementById("p" + i).value = "";
+});
+</script>
 </body>
 </html>
